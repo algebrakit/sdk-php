@@ -24,7 +24,8 @@ class SessionScoreResponse
                     scoring: isset($questionData['scoring']) ? new \Algebrakit\SDK\Models\Shared\ScoringResult(
                         finished: $questionData['scoring']['finished'],
                         marksTotal: $questionData['scoring']['marksTotal'],
-                        marksEarned: $questionData['scoring']['marksEarned']
+                        marksEarned: $questionData['scoring']['marksEarned'],
+                        penalties: isset($questionData['scoring']['penalties']) ? \Algebrakit\SDK\Models\Shared\Penalties::fromArray($questionData['scoring']['penalties']) : null
                     ) : null,
                     interactions: $questionData['interactions'] ?? []
                 );

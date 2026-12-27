@@ -12,18 +12,21 @@ class InfoAnnotation
         public ?string $content = null,
         public ?int $gapIndex = null,
         public ?int $row = null,
-        public ?int $col = null
+        public ?int $col = null,
+        /** True for input in the answer field of an Arithmetic Notebook. */
+        public ?bool $answer = null
     ) {}
 
     public static function fromArray(array $data): self
     {
         return new self(
-            type: AnnotationType::from($data['type']),
+            type: AnnotationType::tryFrom($data['type']) ?? AnnotationType::UNKNOWN,
             expression: $data['expression'] ?? null,
             content: $data['content'] ?? null,
             gapIndex: $data['gapIndex'] ?? null,
             row: $data['row'] ?? null,
-            col: $data['col'] ?? null
+            col: $data['col'] ?? null,
+            answer: $data['answer'] ?? null
         );
     }
 
@@ -36,6 +39,7 @@ class InfoAnnotation
             'gapIndex' => $this->gapIndex,
             'row' => $this->row,
             'col' => $this->col,
+            'answer' => $this->answer,
         ], fn($value) => $value !== null);
     }
 }

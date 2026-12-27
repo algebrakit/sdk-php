@@ -2,6 +2,21 @@
 
 All notable changes to `algebrakit/sdk-php` are listed here. The project follows [semantic versioning](https://semver.org).
 
+## 1.2.0
+
+### Fixed
+- `EventResultInfo::fromArray` and `InfoAnnotation::fromArray` failed on values such as the `inputStatus` `PARSE_ERROR` and the annotation type `NEXT_STEP`. These values are now supported, and a value that this version doesn't know becomes `UNKNOWN`.
+- `getSessionScore` left out the `penalties` of each question.
+
+### Added
+- `success`, `creationTimestamp`, `scoring`, `skillTaxonomyVersion` and `skillMapping` in `SessionInfoResponse`.
+- Request options for `getSessionScore` and `getSessionInfo`: `withEvents`, `withEventAnnotations`, `withTags` and `withTagDescriptions`.
+- Request options for `getSessionInfo`: `withDerivations`, `withScoring`, `skillMapping` and `skillTaxonomyVersion`.
+- The `InputStatus` enum, `InteractionType::ARITHMETIC_STRATEGIES`, and `answer` in `InfoAnnotation`.
+
+### Changed
+- `EventResultInfo::$inputStatus` is now an `InputStatus`, the engine's result for the input, instead of an `ExerciseStatus`. Code that compares it with an `ExerciseStatus` needs to be changed.
+
 ## 1.1.0
 
 ### Fixed

@@ -2,6 +2,8 @@
 
 namespace Algebrakit\SDK\Tests;
 
+use Algebrakit\SDK\Enums\AnnotationType;
+use Algebrakit\SDK\Enums\InputStatus;
 use Algebrakit\SDK\Exceptions\AlgebrakitApiException;
 use Algebrakit\SDK\Models\Requests\CreateSessionRequest;
 use Algebrakit\SDK\Models\Requests\ExerciseInfoRequest;
@@ -10,6 +12,7 @@ use Algebrakit\SDK\Models\Requests\SessionInfoRequest;
 use Algebrakit\SDK\Models\Requests\SessionLockRequest;
 use Algebrakit\SDK\Models\Requests\SessionRetrieveRequest;
 use Algebrakit\SDK\Models\Requests\SessionScoreRequest;
+use Algebrakit\SDK\Models\Shared\EventResultInfo;
 use Algebrakit\SDK\Models\Shared\ExerciseById;
 use Algebrakit\SDK\Services\SessionService;
 use GuzzleHttp\Client;
@@ -105,6 +108,102 @@ class SessionServiceTest extends TestCase
         $body = json_decode((string) $this->history[0]['request']->getBody(), true);
         $this->assertSame(2, $body['apiVersion']);
         $this->assertSame([['exerciseId' => 'e1', 'version' => 'latest']], $body['exercises']);
+    }
+
+    public function testSendsOnlyTheRequestOptionsThatAreSet(): void
+    {
+        $service = $this->service(self::json([]), self::json([]), self::json([]), self::json([]));
+
+        $service->getSessionInfo(new SessionInfoRequest('s1'));
+        $service->getSessionInfo(new SessionInfoRequest(
+            's1',
+            withDerivations: false,
+            withEvents: true,
+            withEventAnnotations: false,
+            withTags: true,
+            withTagDescriptions: false,
+            withScoring: false,
+            skillMapping: 'skill-map'
+        ));
+        $service->getSessionInfo(new SessionInfoRequest('s1', skillTaxonomyVersion: 'akit.skill-taxonomy.v1'));
+        $service->getSessionScore(new SessionScoreRequest(
+            's1',
+            withEvents: false,
+            withEventAnnotations: false,
+            withTags: false,
+            withTagDescriptions: true
+        ));
+
+        $this->assertSame(
+            [
+                '{"sessionId":"s1"}',
+                '{"sessionId":"s1","withDerivations":false,"withEvents":true,"withEventAnnotations":false,"withTags":true,"withTagDescriptions":false,"withScoring":false,"skillMapping":"skill-map"}',
+                '{"sessionId":"s1","skillTaxonomyVersion":"akit.skill-taxonomy.v1"}',
+                '{"sessionId":"s1","lockSession":false,"withEvents":false,"withEventAnnotations":false,"withTags":false,"withTagDescriptions":true}',
+            ],
+            array_map(fn (array $t) => (string) $t['request']->getBody(), $this->history)
+        );
+    }
+
+    public function testReadsAllFieldsOfTheSessionInfo(): void
+    {
+        $scoring = ['finished' => false, 'marksTotal' => 2, 'marksEarned' => 1, 'penalties' => ['hintsRequested' => 3]];
+        $info = $this->service(self::json([
+            'success' => true,
+            'creationTimestamp' => 1752395839,
+            'elements' => [['id' => 'e1']],
+            'tagDescriptions' => [],
+            'scoring' => $scoring,
+            'skillTaxonomyVersion' => 'akit.skill-taxonomy.v2.0',
+            'skillMapping' => 'acme.algebra.v3',
+        ]))->getSessionInfo(new SessionInfoRequest('s1'));
+
+        $this->assertTrue($info->success);
+        $this->assertSame(1752395839, $info->creationTimestamp);
+        $this->assertSame([['id' => 'e1']], $info->elements);
+        $this->assertSame(1.0, $info->scoring->marksEarned);
+        $this->assertSame(3, $info->scoring->penalties->hintsRequested);
+        $this->assertSame('akit.skill-taxonomy.v2.0', $info->skillTaxonomyVersion);
+        $this->assertSame('acme.algebra.v3', $info->skillMapping);
+    }
+
+    public function testReadsThePenaltiesOfEachQuestion(): void
+    {
+        $scoring = ['finished' => false, 'marksTotal' => 1, 'marksEarned' => 0, 'penalties' => ['mathErrors' => 2]];
+        $score = $this->service(self::json(['questions' => [['id' => 'e1', 'scoring' => $scoring]]]))
+            ->getSessionScore(new SessionScoreRequest('s1'));
+
+        $this->assertSame(2, $score->questions[0]->scoring->penalties->mathErrors);
+    }
+
+    public function testEventResultInfoReadsEngineResultsAndNextSteps(): void
+    {
+        $data = [
+            'timestamp' => 1,
+            'event' => 'EVALUATE',
+            'annotations' => [['type' => 'NEXT_STEP', 'content' => 'Factor'], ['type' => 'INPUT', 'answer' => true]],
+            'exerciseStatus' => 'UNKNOWN',
+            'inputStatus' => 'PARSE_ERROR',
+        ];
+        $event = EventResultInfo::fromArray($data);
+
+        $this->assertSame(InputStatus::PARSE_ERROR, $event->inputStatus);
+        $this->assertSame(AnnotationType::NEXT_STEP, $event->annotations[0]->type);
+        $this->assertTrue($event->annotations[1]->answer);
+        $this->assertSame($data, $event->toArray());
+    }
+
+    public function testEventResultInfoReadsUnknownValuesAsUnknown(): void
+    {
+        $event = EventResultInfo::fromArray([
+            'timestamp' => 1,
+            'event' => 'EVALUATE',
+            'annotations' => [['type' => 'NEW_ANNOTATION']],
+            'inputStatus' => 'NEW_STATUS',
+        ]);
+
+        $this->assertSame(InputStatus::UNKNOWN, $event->inputStatus);
+        $this->assertSame(AnnotationType::UNKNOWN, $event->annotations[0]->type);
     }
 
     public function testErrorsIncludeTheApiMessageAndStatus(): void

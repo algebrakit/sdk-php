@@ -3,6 +3,7 @@
 namespace Algebrakit\SDK\Models\Shared;
 
 use Algebrakit\SDK\Enums\ExerciseStatus;
+use Algebrakit\SDK\Enums\InputStatus;
 
 class EventResultInfo
 {
@@ -13,7 +14,7 @@ class EventResultInfo
         public array $annotations = [],
         public ?ExerciseStatus $exerciseStatus = null,
         public ?float $progress = null,
-        public ?ExerciseStatus $inputStatus = null,
+        public ?InputStatus $inputStatus = null,
         public ?array $skillsTodo = null
     ) {}
 
@@ -29,9 +30,9 @@ class EventResultInfo
             event: $data['event'],
             tags: $data['tags'] ?? [],
             annotations: $annotations,
-            exerciseStatus: isset($data['exerciseStatus']) ? ExerciseStatus::from($data['exerciseStatus']) : null,
+            exerciseStatus: isset($data['exerciseStatus']) ? (ExerciseStatus::tryFrom($data['exerciseStatus']) ?? ExerciseStatus::UNKNOWN) : null,
             progress: $data['progress'] ?? null,
-            inputStatus: isset($data['inputStatus']) ? ExerciseStatus::from($data['inputStatus']) : null,
+            inputStatus: isset($data['inputStatus']) ? (InputStatus::tryFrom($data['inputStatus']) ?? InputStatus::UNKNOWN) : null,
             skillsTodo: $data['skillsTodo'] ?? null
         );
     }
